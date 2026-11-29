@@ -1,0 +1,19 @@
+body {
+  font-family: sans-serif;
+  max-width: 750px;
+  margin: 20px auto;
+  padding: 0 16px;
+}
+
+.card {
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  padding: 12px;
+  margin: 8px 0;
+}
+
+button {
+  padding: 8px 12px;
+  margin-right: 6px;
+  cursor: pointer;
+}
