@@ -6,19 +6,59 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h2>Test Prototype: Pagination vs. Infinite Scroll</h2>
-  <button onclick="setMode('pagination')">Pagination</button>
-  <button onclick="setMode('infinite')">Infinite Scroll</button>
+  <header class="toolbar">
+    <div>
+      <h2>Test Prototype: Pagination vs. Infinite Scroll</h2>
+      <p class="task-box">Task: Browse freely, then find <strong>Product #73</strong> as quickly as possible.</p>
+    </div>
 
-  <div id="container"></div>
-  <div id="nav"></div>
+    <div class="controls">
+      <input type="text" id="participant-id" placeholder="Participant ID (e.g. P01)" />
+      <button onclick="setMode('pagination')">Pagination</button>
+      <button onclick="setMode('infinite')">Infinite Scroll</button>
+      <button class="btn-start" onclick="startTimer()">Start</button>
+      <button class="btn-stop" onclick="stopTimer()">Stop</button>
+      <span id="timer">0.00s</span>
+    </div>
+  </header>
+
+  <section id="survey-box" class="survey hidden">
+    <h3>Post-Task Comfort Evaluation (1 = Very Low, 5 = Very High)</h3>
+    <label>1. Perceived Control (knowing where you are):
+      <select id="q-control">
+        <option>1</option>
+        <option>2</option>
+        <option selected>3</option>
+        <option>4</option>
+        <option>5</option>
+      </select>
+    </label>
+    <label>2. Visual &amp; Cognitive Comfort (low fatigue):
+      <select id="q-comfort">
+        <option>1</option>
+        <option>2</option>
+        <option selected>3</option>
+        <option>4</option>
+        <option>5</option>
+      </select>
+    </label>
+    <label>3. Ease of Finding Target Product:
+      <select id="q-ease">
+        <option>1</option>
+        <option>2</option>
+        <option selected>3</option>
+        <option>4</option>
+        <option>5</option>
+      </select>
+    </label>
+    <button onclick="saveResult()">Save Session Data</button>
+    <button onclick="exportCSV()">Download All Results (.CSV)</button>
+    <p id="save-status"></p>
+  </section>
+
+  <main id="container"></main>
+  <footer id="nav"></footer>
 
   <script src="app.js"></script>
 </body>
 </html>
-
-<div style="margin-top: 12px;">
-    <button onclick="startTimer()">Start</button>
-    <button onclick="stopTimer()">Stop</button>
-    <span id="timer">0.00s</span>
-  </div>
