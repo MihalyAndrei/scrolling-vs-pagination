@@ -28,3 +28,19 @@ function setMode(mode) {
 }
 
 setMode("pagination");
+
+let startTime = 0;
+let timerId = null;
+const timerEl = document.getElementById("timer");
+
+function startTimer() {
+  clearInterval(timerId);
+  startTime = performance.now();
+  timerId = setInterval(() => {
+    timerEl.textContent = `${((performance.now() - startTime) / 1000).toFixed(2)}s`;
+  }, 50);
+}
+
+function stopTimer() {
+  clearInterval(timerId);
+}
