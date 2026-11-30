@@ -75,7 +75,10 @@ window.addEventListener("scroll", () => {
   }
 });
 
-
+let currentMode = "pagination";
+let infiniteCount = 12;
+let lastElapsedTime = "0.00";
+let results = JSON.parse(localStorage.getItem("hci_results") || "[]");
 
 let startTime = 0;
 let timerId = null;
@@ -85,12 +88,75 @@ function startTimer() {
   clearInterval(timerId);
   startTime = performance.now();
   timerId = setInterval(() => {
-    timerEl.textContent = `${((performance.now() - startTime) / 1000).toFixed(2)}s`;
+    lastElapsedTime = ((performance.now() - startTime) / 1000).toFixed(2);
+    timerEl.textContent = `${lastElapsedTime}s`;
   }, 50);
 }
 
 function stopTimer() {
   clearInterval(timerId);
+  if (startTime) {
+    lastElapsedTime = ((performance.now() - startTime) / 1000).toFixed(2);
+    timerEl.textContent = `${lastElapsedTime}s`;
+  }
+}
+
+function saveSession() {
+  const participant = document.getElementById("participant-id").value.trim() || "P_Unknown";
+  const control = document.getElementById("likert-control").value;
+  const comfort = document.getElementById("likert-comfort").value;
+  const ease = document.getElementById("likert-ease").value;
+  const statusEl = document.getElementById("save-status");
+
+  const entry = {
+    participant,
+    mode: currentMode,
+    time_sec: lastElapsedTime,
+    likert_control: control,
+    likert_comfort: comfort,
+    likert_ease: ease,
+    timestamp: new Date().toISOString()
+  };
+
+  results.push(entry);
+  localStorage.setItem("hci_results", JSON.stringify(results));
+  statusEl.textContent = `Saved (${results.length} total)`;
+}
+
+function exportCSV() {
+  if (results.length === 0) {
+    alert("No results saved yet.");
+    return;
+  }
+
+  const header = [
+    "participant",
+    "mode",
+    "time_sec",
+    "likert_control",
+    "likert_comfort",
+    "likert_ease",
+    "timestamp"
+  ];
+
+  const rows = results.map(r => [
+    r.participant,
+    r.mode,
+    r.time_sec,
+    r.likert_control,
+    r.likert_comfort,
+    r.likert_ease,
+    r.timestamp
+  ].join(","));
+
+  const csv = "data:text/csv;charset=utf-8," + [header.join(","), ...rows].join("\n");
+
+  const link = document.createElement("a");
+  link.href = encodeURI(csv);
+  link.download = "results.csv";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
 }
 
 setMode("pagination");
