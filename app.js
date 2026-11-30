@@ -29,27 +29,53 @@ const items = Array.from({ length: 100 }, (_, i) => {
 const container = document.getElementById("container");
 const nav = document.getElementById("nav");
 
-function renderItems(list) {
-  container.innerHTML = list.map(item => `<div class="card">${item}</div>`).join("");
-}
+function renderItems(list, append = false) {
+  const html = list.map(item => `
+    <div class="card">
+      <img src="${item.image}" alt="${item.title}" class="card-img" loading="lazy" />
+      <h3>${item.title}</h3>
+      <p>${item.category} — <strong>${item.price}</strong></p>
+    </div>
+  `).join("");
 
-function setMode(mode) {
-  nav.innerHTML = "";
-
-  if (mode === "pagination") {
-    renderItems(items.slice(0, 5));
-    nav.innerHTML = `
-      <button onclick="renderItems(items.slice(0, 5))">Page 1</button>
-      <button onclick="renderItems(items.slice(5, 10))">Page 2</button>
-      <button onclick="renderItems(items.slice(10, 15))">Page 3</button>
-    `;
+  if (append) {
+    container.insertAdjacentHTML("beforeend", html);
   } else {
-    renderItems(items);
-    nav.innerHTML = "<p><em>Infinite scroll mode selected</em></p>";
+    container.innerHTML = html;
   }
 }
 
-setMode("pagination");
+function setMode(mode) {
+  currentMode = mode;
+  nav.innerHTML = "";
+
+  if (mode === "pagination") {
+    renderItems(items.slice(0, 12));
+    nav.innerHTML = `
+      <button onclick="renderItems(items.slice(0, 12))">Page 1</button>
+      <button onclick="renderItems(items.slice(12, 24))">Page 2</button>
+      <button onclick="renderItems(items.slice(24, 36))">Page 3</button>
+      <button onclick="renderItems(items.slice(36, 48))">Page 4</button>
+      <button onclick="renderItems(items.slice(48, 60))">Page 5</button>
+    `;
+  } else {
+    infiniteCount = 12;
+    renderItems(items.slice(0, infiniteCount));
+    nav.innerHTML = "<p><em>Scroll down to load more products...</em></p>";
+  }
+}
+
+window.addEventListener("scroll", () => {
+  if (currentMode !== "infinite" || infiniteCount >= items.length) return;
+
+  if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 120) {
+    const nextBatch = items.slice(infiniteCount, infiniteCount + 12);
+    renderItems(nextBatch, true);
+    infiniteCount += 12;
+  }
+});
+
+
 
 let startTime = 0;
 let timerId = null;
@@ -66,3 +92,5 @@ function startTimer() {
 function stopTimer() {
   clearInterval(timerId);
 }
+
+setMode("pagination");
