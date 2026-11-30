@@ -1,19 +1,152 @@
-body {
-  font-family: sans-serif;
-  max-width: 750px;
-  margin: 20px auto;
-  padding: 0 16px;
+* {
+  box-sizing: border-box;
 }
 
-.card {
+body {
+  font-family: sans-serif;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 16px 40px;
+  background: #f5f6f8;
+  color: #222;
+}
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  background: #fff;
+  padding: 14px 16px;
+  border-bottom: 1px solid #ddd;
+  margin-bottom: 20px;
+  z-index: 10;
+}
+
+.toolbar h2 {
+  margin: 0 0 6px;
+}
+
+.task-box {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: #444;
+}
+
+.controls input {
+  padding: 7px 10px;
   border: 1px solid #ccc;
-  border-radius: 6px;
-  padding: 12px;
-  margin: 8px 0;
+  border-radius: 5px;
+  margin-right: 6px;
 }
 
 button {
-  padding: 8px 12px;
-  margin-right: 6px;
+  padding: 7px 12px;
+  margin-right: 5px;
+  margin-bottom: 6px;
+  border: 1px solid #bbb;
+  border-radius: 5px;
+  background: #fff;
   cursor: pointer;
+}
+
+button.active {
+  background: #005fcc;
+  color: #fff;
+  border-color: #005fcc;
+}
+
+.btn-start {
+  background: #e6f4ea;
+  border-color: #34a853;
+}
+
+.btn-stop {
+  background: #fce8e6;
+  border-color: #ea4335;
+}
+
+#timer {
+  font-weight: bold;
+  margin-left: 8px;
+  font-size: 15px;
+}
+
+.survey {
+  background: #fff;
+  border: 2px solid #005fcc;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 20px;
+}
+
+.survey label {
+  display: block;
+  margin: 10px 0;
+  font-size: 14px;
+}
+
+.hidden {
+  display: none;
+}
+
+#container {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.card {
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.card-img {
+  width: 100%;
+  height: 150px;
+  object-fit: cover;
+  background: #e5e7eb;
+  display: block;
+}
+
+.card-content {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+}
+
+.badge {
+  font-size: 11px;
+  font-weight: bold;
+  color: #005fcc;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.card h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.card p {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: #555;
+  line-height: 1.35;
+  flex-grow: 1;
+}
+
+.price {
+  font-size: 15px;
+  font-weight: bold;
+  color: #111;
+}
+
+#nav {
+  text-align: center;
+  margin-top: 24px;
 }
