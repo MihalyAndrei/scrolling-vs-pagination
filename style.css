@@ -150,3 +150,18 @@ button.active {
   text-align: center;
   margin-top: 24px;
 }
+
+#likert-box h4 {
+  margin: 0 0 8px;
+}
+
+#likert-box label {
+  display: block;
+  margin: 6px 0;
+  font-size: 14px;
+}
+
+#likert-box select {
+  margin-left: 6px;
+  padding: 4px 8px;
+}
