@@ -81,27 +81,25 @@ async function loadRealCatalog() {
 
     const excludedCategories = new Set(["beauty", "fragrances"]);
     const filteredProducts = allProducts.filter(p => !excludedCategories.has(p.category));
-
     const sourceList = filteredProducts.length > 0 ? filteredProducts : allProducts;
-    const targetCount = 250;
 
-    items = Array.from({ length: targetCount }, (_, index) => {
-    const p = sourceList[index % sourceList.length];
+    const totalCatalogSize = 250;
+    items = Array.from({ length: totalCatalogSize }, (_, index) => {
+      const p = sourceList[index % sourceList.length];
+      const numericPrice = Number(p.price);
 
-    return {
-      id: index + 1,
-      title: p.title,
-      category: p.category.replace("-", " "),
-      price: `$${p.price.toFixed(2)}`,
-      image: p.thumbnail || (p.images && p.images[0])
-  };
-});
+      return {
+        id: index + 1,
+        title: p.title,
+        category: p.category.replace("-", " "),
+        priceNum: numericPrice,
+        price: `$${numericPrice.toFixed(2)}`,
+        image: p.thumbnail || (p.images && p.images[0])
+      };
+    });
 
-    const targetItem = items[72] || items[0];
-    const taskEl = document.getElementById("task-instruction");
-    if (taskEl && targetItem) {
-    taskEl.textContent = `Task: Browse freely, then find "${targetItem.title}" as quickly as possible.`;
-}
+    modeConfigs.pagination = computePriceRangeForTarget(items, "furniture", 30);
+    modeConfigs.infinite = computePriceRangeForTarget(items, "home decoration", 30);
 
     setMode(currentMode);
   } catch (err) {
@@ -115,14 +113,28 @@ loadRealCatalog();
 const container = document.getElementById("container");
 const nav = document.getElementById("nav");
 
+function isProductEligible(item) {
+  const cfg = modeConfigs[currentMode];
+  return (
+    item.category === cfg.category &&
+    item.priceNum >= cfg.minPrice &&
+    item.priceNum <= cfg.maxPrice
+  );
+}
+
+
 function renderItems(list, append = false) {
-  const html = list.map(item => `
-    <div class="card">
-      <img src="${item.image}" alt="${item.title}" class="card-img" loading="lazy" />
-      <h3>${item.title}</h3>
-      <p>${item.category} — <strong>${item.price}</strong></p>
-    </div>
-  `).join("");
+  const html = list.map(item => {
+    const isPicked = selectedValidIds.has(item.id);
+    return `
+      <div class="card ${isPicked ? "selected-match" : ""}" data-id="${item.id}" style="cursor: pointer;">
+        <img src="${item.image}" alt="${item.title}" class="card-img" loading="lazy" />
+        <h3>${item.title}</h3>
+        <p>${item.category} — <strong>${item.price}</strong></p>
+        ${isPicked ? `<p><strong>✓ Selected</strong></p>` : ""}
+      </div>
+    `;
+  }).join("");
 
   if (append) {
     container.insertAdjacentHTML("beforeend", html);
@@ -131,9 +143,48 @@ function renderItems(list, append = false) {
   }
 }
 
+container.addEventListener("click", (event) => {
+  const card = event.target.closest(".card");
+  if (!card) return;
+
+  const clickedId = Number(card.dataset.id);
+  const item = items.find(i => i.id === clickedId);
+  if (!item) return;
+
+  if (selectedValidIds.has(item.id)) return;
+
+  if (isProductEligible(item)) {
+    if (selectedValidIds.size < TARGET_COUNT_TO_FIND) {
+      selectedValidIds.add(item.id);
+      updateTaskUI();
+
+      // Re-randează cardul curent pentru a arăta marcajul ✓ Selected
+      const pickedBadge = document.createElement("p");
+      pickedBadge.innerHTML = "<strong>✓ Selected</strong>";
+      card.classList.add("selected-match");
+      card.appendChild(pickedBadge);
+
+      if (selectedValidIds.size === TARGET_COUNT_TO_FIND) {
+        stopTimer();
+      }
+    }
+  } else {
+    wrongClicks += 1;
+  }
+});
+
+function goToPage(start, end) {
+  interactionsCount += 1;
+  renderItems(items.slice(start, end));
+}
+
 function setMode(mode) {
   currentMode = mode;
   nav.innerHTML = "";
+  selectedValidIds.clear();
+  interactionsCount = 0;
+  wrongClicks = 0;
+  updateTaskUI();
 
   if (mode === "pagination") {
     const pageSize = 12;
@@ -144,7 +195,7 @@ function setMode(mode) {
     nav.innerHTML = Array.from({ length: totalPages }, (_, idx) => {
       const start = idx * pageSize;
       const end = start + pageSize;
-      return `<button onclick="renderItems(items.slice(${start}, ${end}))">Page ${idx + 1}</button>`;
+      return `<button onclick="goToPage(${start}, ${end})">Page ${idx + 1}</button>`;
     }).join("");
   } else {
     infiniteCount = 12;
@@ -152,16 +203,6 @@ function setMode(mode) {
     nav.innerHTML = "<p><em>Scroll down to load more products...</em></p>";
   }
 }
-
-window.addEventListener("scroll", () => {
-  if (currentMode !== "infinite" || infiniteCount >= items.length) return;
-
-  if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 120) {
-    const nextBatch = items.slice(infiniteCount, infiniteCount + 12);
-    renderItems(nextBatch, true);
-    infiniteCount += 12;
-  }
-});
 
 let currentMode = "pagination";
 let infiniteCount = 12;
