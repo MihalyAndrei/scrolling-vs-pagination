@@ -1,10 +1,10 @@
-const TOTAL_CATALOG_SIZE = 250;
+const TOTAL_CATALOG_SIZE = 300;
 const PAGE_BATCH_SIZE = 24;
 const TARGET_COUNT_TO_FIND = 3;
 const STORAGE_KEY = "hci_two_stage_runs_v1";
 
 let items = [];
-let stage = "pagination"; 
+let stage = "pagination";
 let currentPageIndex = 0;
 let infiniteCount = PAGE_BATCH_SIZE;
 
@@ -40,6 +40,7 @@ const stageConfigs = {
   }
 };
 
+// DOM
 const views = {
   home: document.getElementById("view-home"),
   test: document.getElementById("view-test"),
@@ -100,46 +101,38 @@ function normalizeCategory(raw) {
   return String(raw || "").replaceAll("-", " ").trim().toLowerCase();
 }
 
-function computeRange(allItems, rawCat, desired = 30) {
+function countEligibleInRange(allItems, rawCat, minPrice, maxPrice) {
   const category = normalizeCategory(rawCat);
-  const prices = allItems
-    .filter(x => x.category === category)
-    .map(x => x.priceNum)
-    .sort((a, b) => a - b);
-
-  if (!prices.length) {
-    return { category, minPrice: 0, maxPrice: 9999, eligibleCount: 0 };
-  }
-
-  const count = Math.min(desired, prices.length);
-  const minPrice = Math.floor(prices[0]);
-  const maxPrice = Math.ceil(prices[count - 1]);
-
-  const eligibleCount = allItems.filter(
+  return allItems.filter(
     x => x.category === category && x.priceNum >= minPrice && x.priceNum <= maxPrice
   ).length;
-
-  return { category, minPrice, maxPrice, eligibleCount };
 }
 
 async function loadCatalog() {
   try {
-    const [r1, r2] = await Promise.all([
-      fetch("https://dummyjson.com/products?limit=100&skip=0"),
-      fetch("https://dummyjson.com/products?limit=100&skip=100")
-    ]);
-    const [d1, d2] = await Promise.all([r1.json(), r2.json()]);
-    const all = [...(d1.products || []), ...(d2.products || [])];
+    const skips = [0, 100, 200, 300];
+    const responses = await Promise.all(
+      skips.map(skip => fetch(`https://dummyjson.com/products?limit=100&skip=${skip}`))
+    );
+    const jsons = await Promise.all(responses.map(r => r.json()));
+    const all = jsons.flatMap(d => d.products || []);
 
-    const excluded = new Set(["beauty", "fragrances"]);
-    const filtered = all.filter(p => !excluded.has(p.category));
-    const source = filtered.length ? filtered : all;
+    const uniqueById = [];
+    const seenIds = new Set();
 
-    const built = Array.from({ length: TOTAL_CATALOG_SIZE }, (_, idx) => {
-      const p = source[idx % source.length];
+    for (const p of all) {
+      if (!seenIds.has(p.id)) {
+        seenIds.add(p.id);
+        uniqueById.push(p);
+      }
+    }
+
+    const cappedList = uniqueById.slice(0, TOTAL_CATALOG_SIZE);
+
+    const built = cappedList.map((p, index) => {
       const priceNum = Number(p.price) || 0;
       return {
-        id: idx + 1,
+        id: p.id ?? index + 1,
         title: p.title,
         category: normalizeCategory(p.category),
         priceNum,
@@ -149,14 +142,20 @@ async function loadCatalog() {
     });
 
     items = shuffleArray(built);
-    stageConfigs.pagination = {
-      ...stageConfigs.pagination,
-      ...computeRange(items, "furniture", 30)
-    };
-    stageConfigs.infinite = {
-      ...stageConfigs.infinite,
-      ...computeRange(items, "home decoration", 30)
-    };
+
+    stageConfigs.pagination.eligibleCount = countEligibleInRange(
+      items,
+      stageConfigs.pagination.category,
+      stageConfigs.pagination.minPrice,
+      stageConfigs.pagination.maxPrice
+    );
+
+    stageConfigs.infinite.eligibleCount = countEligibleInRange(
+      items,
+      stageConfigs.infinite.category,
+      stageConfigs.infinite.minPrice,
+      stageConfigs.infinite.maxPrice
+    );
   } catch (err) {
     console.error("Catalog error:", err);
   }
@@ -166,7 +165,7 @@ function updateTaskText() {
   const cfg = stageConfigs[stage];
   lblStageEl.textContent = cfg.label;
   taskInstructionEl.textContent =
-    `Task: Select ${TARGET_COUNT_TO_FIND} products in "${cfg.category}" between $${cfg.minPrice} and $${cfg.maxPrice}.`;
+    `Task: Select ${TARGET_COUNT_TO_FIND} products in "${cfg.category}" between $${cfg.minPrice} and $${cfg.maxPrice} (${cfg.eligibleCount} matching in catalog).`;
   taskProgressEl.textContent = `Selected: ${selectedValidIds.size} / ${TARGET_COUNT_TO_FIND}`;
 }
 
