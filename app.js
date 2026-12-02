@@ -1,10 +1,74 @@
-const TOTAL_CATALOG_SIZE = 300;
 const PAGE_BATCH_SIZE = 24;
-const TARGET_COUNT_TO_FIND = 3;
-const STORAGE_KEY = "hci_two_stage_runs_v1";
+const TARGET_COUNT_TO_FIND = 5; 
+const ELIGIBLE_COUNT = 12; 
+const SET_SIZE = 200; 
+const SHARE_FILLER = true;  
+const MIN_CATEGORY_SIZE = 20; 
+const CATALOG_SEED = 20240601;
+const STORAGE_KEY = "hci_two_stage_runs_v2";
+const CATALOG_KEY = "hci_catalog_v2";
 
+const METHOD_NAMES = { pagination: "Pagination", infinite: "Infinite Scroll" };
+
+const PREFERRED_TASK_CATEGORIES = ["kitchen accessories", "groceries"];
+const CATEGORY_LABELS_RO = {
+  "kitchen accessories": "accesorii de bucatarie",
+  "groceries": "produse alimentare",
+  "sports accessories": "accesorii sportive",
+  "mobile accessories": "accesorii pentru telefon",
+  "smartphones": "telefoane",
+  "home decoration": "decoruri de casa"
+};
+
+const DJ_URLS = [
+  "https://dummyjson.com/products?limit=100&skip=0",
+  "https://dummyjson.com/products?limit=100&skip=100",
+  "https://dummyjson.com/products?limit=100&skip=200"
+];
+const PL_URLS = [0, 100, 200, 300].map(
+  o => `https://api.escuelajs.co/api/v1/products?offset=${o}&limit=100`
+);
+const FS_URL = "https://fakestoreapi.com/products";
+
+
+const EXTRA_PRODUCTS = [
+];
+
+const COLUMNS = [
+  { key: "participant",         label: "Participant" },
+  { key: "order",               label: "Order" },
+  { key: "pagination_time_sec", label: "Pag Time (s)" },
+  { key: "infinite_time_sec",   label: "Inf Time (s)" },
+  { key: "total_time_sec",      label: "Total Time (s)" },
+  { key: "pag_found",           label: "Pag Found" },
+  { key: "inf_found",           label: "Inf Found" },
+  { key: "pag_interactions",    label: "Pag Interactions" },
+  { key: "inf_interactions",    label: "Inf Interactions" },
+  { key: "pag_wrong",           label: "Pag Wrong" },
+  { key: "inf_wrong",           label: "Inf Wrong" },
+  { key: "pagination_ease",     label: "Pag Ease" },
+  { key: "pagination_orient",   label: "Pag Orient" },
+  { key: "pagination_effort",   label: "Pag Effort" },
+  { key: "infinite_ease",       label: "Inf Ease" },
+  { key: "infinite_orient",     label: "Inf Orient" },
+  { key: "infinite_effort",     label: "Inf Effort" },
+  { key: "preference",          label: "Preference" },
+  { key: "timestamp",           label: "Timestamp" }
+];
+
+const LIKERT_ITEMS = [
+  { key: "ease",   text: "It was easy to find the requested products." },
+  { key: "orient", text: "I always knew where I was in the list." },
+  { key: "effort", text: "Browsing did not feel tiring." }
+];
+
+const METHOD_NAMES_SHORT = METHOD_NAMES;
+
+let SETS = null; 
 let items = [];
-let stage = "pagination";
+let stage = "pagination"; 
+let stepIndex = 0;
+let runOrder = ["pagination", "infinite"];
 let currentPageIndex = 0;
 let infiniteCount = PAGE_BATCH_SIZE;
 
@@ -17,35 +81,25 @@ let infiniteTime = "0.00";
 
 let activeParticipant = "";
 let selectedValidIds = new Set();
-let completedStages = 0;
-let interactionsCount = 0;
-let wrongClicks = 0;
+let stats = newStats();
 
 let results = loadResults();
 
-const stageConfigs = {
-  pagination: {
-    label: "1/2 - Pagination",
-    category: "furniture",
-    minPrice: 0,
-    maxPrice: 500,
-    eligibleCount: 0
-  },
-  infinite: {
-    label: "2/2 - Infinite Scroll",
-    category: "home decoration",
-    minPrice: 0,
-    maxPrice: 500,
-    eligibleCount: 0
-  }
-};
+function newStats() {
+  return {
+    pagination: { interactions: 0, wrong: 0, found: 0 },
+    infinite:   { interactions: 0, wrong: 0, found: 0 }
+  };
+}
 
-// DOM
 const views = {
   home: document.getElementById("view-home"),
   test: document.getElementById("view-test"),
   table: document.getElementById("view-table")
 };
+
+const statusEl = document.getElementById("catalog-status");
+const startBtnEl = document.getElementById("btn-open-setup");
 
 const participantInputEl = document.getElementById("participant-input");
 const setupBoxEl = document.getElementById("setup-box");
@@ -63,7 +117,9 @@ const navEl = document.getElementById("nav");
 
 const likertBoxEl = document.getElementById("likert-box");
 const likertFormEl = document.getElementById("likert-form");
+const likertQuestionsEl = document.getElementById("likert-questions");
 const runSummaryEl = document.getElementById("run-summary");
+const resultsHeadEl = document.getElementById("results-head");
 const resultsTbodyEl = document.getElementById("results-tbody");
 
 function loadResults() {
@@ -80,18 +136,31 @@ function saveResults() {
 }
 
 function showView(name) {
-  Object.entries(views).forEach(([k, el]) => {
-    el.classList.toggle("active", k === name);
-  });
-  if (name === "table") {
-    renderTable();
-  }
+  Object.entries(views).forEach(([k, el]) => el.classList.toggle("active", k === name));
+  if (name === "table") renderTable();
 }
 
-function shuffleArray(list) {
+function escapeHtml(s) {
+  return String(s)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function mulberry32(a) {
+  return () => {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function seededShuffle(list, rnd) {
   const arr = [...list];
   for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rnd() * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
   return arr;
@@ -101,103 +170,293 @@ function normalizeCategory(raw) {
   return String(raw || "").replaceAll("-", " ").trim().toLowerCase();
 }
 
-function countEligibleInRange(allItems, rawCat, minPrice, maxPrice) {
-  const category = normalizeCategory(rawCat);
-  return allItems.filter(
-    x => x.category === category && x.priceNum >= minPrice && x.priceNum <= maxPrice
-  ).length;
+function extractImageUrl(rawImages, thumbnail) {
+  if (typeof thumbnail === "string" && (thumbnail.startsWith("http://") || thumbnail.startsWith("https://"))) {
+    return thumbnail;
+  }
+  let arr = rawImages;
+  if (typeof arr === "string") {
+    try { arr = JSON.parse(arr); } catch { arr = [arr]; }
+  }
+  if (!Array.isArray(arr)) return "";
+  const valid = arr.find(u => typeof u === "string" && (u.startsWith("http://") || u.startsWith("https://")));
+  return valid || "";
 }
 
-async function loadCatalog() {
+function matchesConfig(item, config) {
+  return item.category === config.category &&
+         item.priceNum >= config.minPrice &&
+         item.priceNum <= config.maxPrice;
+}
+
+async function fetchJsonSafe(url) {
   try {
-    const skips = [0, 100, 200, 300];
-    const responses = await Promise.all(
-      skips.map(skip => fetch(`https://dummyjson.com/products?limit=100&skip=${skip}`))
-    );
-    const jsons = await Promise.all(responses.map(r => r.json()));
-    const all = jsons.flatMap(d => d.products || []);
-
-    const uniqueById = [];
-    const seenIds = new Set();
-
-    for (const p of all) {
-      if (!seenIds.has(p.id)) {
-        seenIds.add(p.id);
-        uniqueById.push(p);
-      }
-    }
-
-    const cappedList = uniqueById.slice(0, TOTAL_CATALOG_SIZE);
-
-    const built = cappedList.map((p, index) => {
-      const priceNum = Number(p.price) || 0;
-      return {
-        id: p.id ?? index + 1,
-        title: p.title,
-        category: normalizeCategory(p.category),
-        priceNum,
-        price: `$${priceNum.toFixed(2)}`,
-        image: p.thumbnail || (p.images && p.images[0]) || ""
-      };
-    });
-
-    items = shuffleArray(built);
-
-    stageConfigs.pagination.eligibleCount = countEligibleInRange(
-      items,
-      stageConfigs.pagination.category,
-      stageConfigs.pagination.minPrice,
-      stageConfigs.pagination.maxPrice
-    );
-
-    stageConfigs.infinite.eligibleCount = countEligibleInRange(
-      items,
-      stageConfigs.infinite.category,
-      stageConfigs.infinite.minPrice,
-      stageConfigs.infinite.maxPrice
-    );
-  } catch (err) {
-    console.error("Catalog error:", err);
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
   }
 }
 
+async function fetchPool() {
+  const [dj, pl, fs] = await Promise.all([
+    Promise.all(DJ_URLS.map(fetchJsonSafe)),
+    Promise.all(PL_URLS.map(fetchJsonSafe)),
+    fetchJsonSafe(FS_URL)
+  ]);
+
+  const combined = [];
+
+  // DummyJSON
+  dj.flatMap(d => d?.products || []).forEach(p => {
+    if (!p || !p.title) return;
+    combined.push({
+      key: `dj_${p.id}`,
+      title: String(p.title).trim(),
+      category: normalizeCategory(p.category || "general"),
+      priceNum: Number(p.price) || 0,
+      image: extractImageUrl(p.images, p.thumbnail)
+    });
+  });
+
+  // FakeStore API
+  (Array.isArray(fs) ? fs : []).forEach(p => {
+    if (!p || !p.title) return;
+    combined.push({
+      key: `fs_${p.id}`,
+      title: String(p.title).trim(),
+      category: normalizeCategory(p.category || "general"),
+      priceNum: Number(p.price) || 0,
+      image: typeof p.image === "string" ? p.image : ""
+    });
+  });
+
+  // Platzi
+  pl.flatMap(d => (Array.isArray(d) ? d : [])).forEach(p => {
+    if (!p || !p.title) return;
+    const catName = typeof p.category === "object" ? p.category?.name : p.category;
+    combined.push({
+      key: `pl_${p.id}`,
+      title: String(p.title).trim(),
+      category: normalizeCategory(catName || "general"),
+      priceNum: Number(p.price) || 0,
+      image: extractImageUrl(p.images, "")
+    });
+  });
+
+  EXTRA_PRODUCTS.forEach((p, i) => {
+    if (!p || !p.title || !p.image) return;
+    combined.push({
+      key: `ex_${i}`,
+      title: String(p.title).trim(),
+      category: normalizeCategory(p.category || "general"),
+      priceNum: Number(p.price) || 0,
+      image: String(p.image)
+    });
+  });
+
+  const seenKeys = new Set();
+  const seenTitleCat = new Set();
+  const pool = [];
+  for (const e of combined) {
+    const tc = `${e.title.toLowerCase()}|${e.category}`;
+    if (!e.image || e.priceNum <= 0 || seenKeys.has(e.key) || seenTitleCat.has(tc)) continue;
+    seenKeys.add(e.key);
+    seenTitleCat.add(tc);
+    pool.push({ ...e, price: `$${e.priceNum.toFixed(2)}` });
+  }
+
+  pool.sort((a, b) => (a.key < b.key ? -1 : 1)); 
+  return pool;
+}
+
+function preloadImage(url, timeoutMs = 15000) {
+  return new Promise(resolve => {
+    const img = new Image();
+    let finished = false;
+    const finish = ok => { if (!finished) { finished = true; resolve(ok); } };
+    img.onload = () => finish(true);
+    img.onerror = () => finish(false);
+    setTimeout(() => finish(false), timeoutMs);
+    img.src = url;
+  });
+}
+
+async function preloadAll(list, onProgress) {
+  const ok = new Array(list.length).fill(false);
+  let next = 0;
+  let done = 0;
+  async function worker() {
+    while (next < list.length) {
+      const i = next++;
+      ok[i] = await preloadImage(list[i].image);
+      done += 1;
+      onProgress(done, list.length);
+    }
+  }
+  await Promise.all(Array.from({ length: 8 }, worker));
+  return list.filter((_, i) => ok[i]);
+}
+
+function chooseTaskCategories(byCat) {
+  const big = Object.keys(byCat).filter(c => byCat[c].length >= MIN_CATEGORY_SIZE);
+  const chosen = PREFERRED_TASK_CATEGORIES.filter(c => big.includes(c));
+  const rest = big
+    .filter(c => !chosen.includes(c))
+    .sort((a, b) => byCat[b].length - byCat[a].length);
+  return [...chosen, ...rest].slice(0, 2);
+}
+
+function makeTask(category, catItems) {
+  const prices = catItems.map(x => x.priceNum).sort((a, b) => a - b);
+  let k = Math.min(ELIGIBLE_COUNT, prices.length) - 1;
+  while (k < prices.length - 1 && prices[k] === prices[k + 1]) k += 1;
+  const ro = CATEGORY_LABELS_RO[category];
+  return {
+    category,
+    displayLabel: ro ? `${category} (${ro})` : category,
+    minPrice: 0,
+    maxPrice: prices[k]
+  };
+}
+
+function buildSets(pool) {
+  const rnd = mulberry32(CATALOG_SEED);
+
+  const byCat = {};
+  pool.forEach(p => { (byCat[p.category] = byCat[p.category] || []).push(p); });
+
+  const cats = chooseTaskCategories(byCat);
+  if (cats.length < 2) return null;
+
+  const tasks = cats.map(c => makeTask(c, byCat[c]));
+  const catItems = cats.map(c => byCat[c]);
+
+  const filler = seededShuffle(pool.filter(p => !cats.includes(p.category)), rnd);
+  const fillerLen = SHARE_FILLER ? filler.length : Math.floor(filler.length / 2);
+  const nCommon = Math.min(SET_SIZE, Math.min(catItems[0].length, catItems[1].length) + fillerLen);
+
+  return [0, 1].map(s => {
+    const fillerPart = SHARE_FILLER
+      ? seededShuffle(filler, rnd)                           // aceleași produse, altă ordine
+      : filler.slice(s * fillerLen, (s + 1) * fillerLen);    // jumătăți separate
+    const need = Math.max(0, nCommon - catItems[s].length);
+    const raw = [...catItems[s], ...fillerPart.slice(0, need)];
+
+    const eligible = raw.filter(x => matchesConfig(x, tasks[s]));
+    const others = seededShuffle(raw.filter(x => !matchesConfig(x, tasks[s])), rnd);
+
+    const n = raw.length;
+    const placed = new Array(n).fill(null);
+    eligible.forEach((it, j) => {
+      const frac = eligible.length > 1 ? 0.06 + 0.88 * (j / (eligible.length - 1)) : 0.5;
+      let pos = Math.min(n - 1, Math.floor(frac * n));
+      while (pos < n - 1 && placed[pos]) pos += 1;
+      placed[pos] = it;
+    });
+    let o = 0;
+    for (let i = 0; i < n; i++) if (!placed[i]) placed[i] = others[o++];
+
+    return {
+      task: tasks[s],
+      eligible: eligible.length,
+      items: placed.map((p, i) => ({
+        id: s * 1000 + i + 1,
+        title: p.title,
+        category: p.category,
+        priceNum: p.priceNum,
+        price: p.price,
+        image: p.image
+      }))
+    };
+  });
+}
+
+function loadSavedCatalog() {
+  try {
+    const d = JSON.parse(localStorage.getItem(CATALOG_KEY) || "null");
+    if (Array.isArray(d) && d.length === 2 &&
+        d.every(s => s && s.task && Array.isArray(s.items) && s.items.length)) {
+      return d;
+    }
+  } catch { /* ignorăm */ }
+  return null;
+}
+
+function setStatus(text) {
+  statusEl.textContent = text;
+}
+
+function catalogReady() {
+  const a = SETS[0], b = SETS[1];
+  setStatus(
+    `Catalog ready: ${a.items.length} + ${b.items.length} products. ` +
+    `Task 1: ${a.task.category} up to $${a.task.maxPrice.toFixed(2)} (${a.eligible} matching). ` +
+    `Task 2: ${b.task.category} up to $${b.task.maxPrice.toFixed(2)} (${b.eligible} matching).`
+  );
+  startBtnEl.disabled = false;
+}
+
+async function initCatalog() {
+  startBtnEl.disabled = true;
+  setStatus("Loading catalog...");
+
+  const saved = loadSavedCatalog();
+  if (saved) {
+    SETS = saved;
+    await preloadAll(SETS.flatMap(s => s.items), (d, t) => setStatus(`Loading images ${d}/${t}...`));
+    catalogReady();
+    return;
+  }
+
+  const pool = await fetchPool();
+  if (pool.length < 60) {
+    setStatus("Could not load enough products. Check the internet connection and refresh the page.");
+    return;
+  }
+
+  const valid = await preloadAll(pool, (d, t) => setStatus(`Loading images ${d}/${t}...`));
+  const sets = buildSets(valid);
+  if (!sets) {
+    setStatus("Not enough products per category after loading images. Refresh the page to try again.");
+    return;
+  }
+
+  SETS = sets;
+  localStorage.setItem(CATALOG_KEY, JSON.stringify(SETS));
+  catalogReady();
+}
+
 function updateTaskText() {
-  const cfg = stageConfigs[stage];
-  lblStageEl.textContent = cfg.label;
+  const set = SETS[stepIndex];
+  lblStageEl.textContent = `${stepIndex + 1}/2 - ${METHOD_NAMES[stage]}`;
   taskInstructionEl.textContent =
-    `Task: Select ${TARGET_COUNT_TO_FIND} products in "${cfg.category}" between $${cfg.minPrice} and $${cfg.maxPrice} (${cfg.eligibleCount} matching in catalog).`;
+    `Task: Select ${TARGET_COUNT_TO_FIND} products in "${set.task.displayLabel}" ` +
+    `between $${set.task.minPrice} and $${set.task.maxPrice.toFixed(2)} ` +
+    `(${set.eligible} matching in catalog, find any ${TARGET_COUNT_TO_FIND}).`;
   taskProgressEl.textContent = `Selected: ${selectedValidIds.size} / ${TARGET_COUNT_TO_FIND}`;
 }
 
 function isEligible(item) {
-  const cfg = stageConfigs[stage];
-  return (
-    item.category === cfg.category &&
-    item.priceNum >= cfg.minPrice &&
-    item.priceNum <= cfg.maxPrice
-  );
+  return matchesConfig(item, SETS[stepIndex].task);
 }
 
 function renderItems(list, append = false) {
-  const html = list
-    .map(item => {
-      const picked = selectedValidIds.has(item.id);
-      return `
-        <div class="card ${picked ? "selected-match" : ""}" data-id="${item.id}">
-          <img src="${item.image}" alt="${item.title}" class="card-img" loading="lazy" />
-          <h3>${item.title}</h3>
-          <p>${item.category} - <strong>${item.price}</strong></p>
-          ${picked ? `<p><strong>Selected</strong></p>` : ""}
-        </div>
-      `;
-    })
-    .join("");
+  const html = list.map(item => {
+    const picked = selectedValidIds.has(item.id);
+    return `
+      <div class="card ${picked ? "selected-match" : ""}" data-id="${item.id}">
+        <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.title)}" class="card-img" />
+        <h3>${escapeHtml(item.title)}</h3>
+        <p>${escapeHtml(item.category)}</p>
+        <p class="price">${item.price}</p>
+        ${picked ? `<p class="picked-label"><strong>Selected</strong></p>` : ""}
+      </div>`;
+  }).join("");
 
-  if (append) {
-    containerEl.insertAdjacentHTML("beforeend", html);
-  } else {
-    containerEl.innerHTML = html;
-  }
+  if (append) containerEl.insertAdjacentHTML("beforeend", html);
+  else containerEl.innerHTML = html;
 }
 
 function renderPaginationButtons() {
@@ -206,6 +465,21 @@ function renderPaginationButtons() {
     const cls = idx === currentPageIndex ? "active" : "";
     return `<button type="button" class="${cls}" data-page="${idx}">Page ${idx + 1}</button>`;
   }).join("");
+}
+
+function updateInfiniteNav() {
+  navEl.innerHTML = infiniteCount >= items.length
+    ? `<p>End of list (${items.length}/${items.length})</p>`
+    : `<p>Scroll down for more (${infiniteCount}/${items.length})</p>`;
+}
+
+function fillViewport() {
+  while (stage === "infinite" && infiniteCount < items.length &&
+         document.body.offsetHeight <= window.innerHeight + 120) {
+    renderItems(items.slice(infiniteCount, infiniteCount + PAGE_BATCH_SIZE), true);
+    infiniteCount = Math.min(infiniteCount + PAGE_BATCH_SIZE, items.length);
+  }
+  updateInfiniteNav();
 }
 
 function renderStageCatalog() {
@@ -221,7 +495,7 @@ function renderStageCatalog() {
   } else {
     infiniteCount = Math.min(PAGE_BATCH_SIZE, items.length);
     renderItems(items.slice(0, infiniteCount), false);
-    navEl.innerHTML = `<p>Scroll down for more (${infiniteCount}/${items.length})</p>`;
+    fillViewport();
   }
 }
 
@@ -232,18 +506,17 @@ navEl.addEventListener("click", e => {
   const nextPage = Number(btn.dataset.page);
   if (nextPage === currentPageIndex) return;
   currentPageIndex = nextPage;
-  interactionsCount += 1;
+  stats.pagination.interactions += 1;
   renderStageCatalog();
 });
 
 window.addEventListener("scroll", () => {
   if (!runActive || stage !== "infinite" || infiniteCount >= items.length) return;
   if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 120) {
-    const nextBatch = items.slice(infiniteCount, infiniteCount + PAGE_BATCH_SIZE);
-    renderItems(nextBatch, true);
+    renderItems(items.slice(infiniteCount, infiniteCount + PAGE_BATCH_SIZE), true);
     infiniteCount = Math.min(infiniteCount + PAGE_BATCH_SIZE, items.length);
-    interactionsCount += 1;
-    navEl.innerHTML = `<p>Scroll down for more (${infiniteCount}/${items.length})</p>`;
+    stats.infinite.interactions += 1;
+    updateInfiniteNav();
   }
 });
 
@@ -252,8 +525,7 @@ function startStageTimer() {
   timerEl.textContent = "0.00s";
   startTime = performance.now();
   timerId = setInterval(() => {
-    const sec = ((performance.now() - startTime) / 1000).toFixed(2);
-    timerEl.textContent = `${sec}s`;
+    timerEl.textContent = `${((performance.now() - startTime) / 1000).toFixed(2)}s`;
   }, 50);
 }
 
@@ -264,8 +536,9 @@ function stopStageTimer() {
   return sec;
 }
 
-function beginStage(nextStage) {
-  stage = nextStage;
+function beginStage(method) {
+  stage = method;
+  items = SETS[stepIndex].items;
   selectedValidIds.clear();
   currentPageIndex = 0;
   infiniteCount = PAGE_BATCH_SIZE;
@@ -277,18 +550,15 @@ function beginStage(nextStage) {
   startStageTimer();
 }
 
-function openQuestionnaire() {
-  runActive = false;
-  clearInterval(timerId);
-  catalogBoxEl.classList.add("hidden");
-  likertBoxEl.classList.remove("hidden");
+function finishStage() {
+  const elapsed = stopStageTimer();
+  if (stage === "pagination") paginationTime = elapsed;
+  else infiniteTime = elapsed;
+  stats[stage].found = selectedValidIds.size;
 
-  const totalSec = (Number(paginationTime) + Number(infiniteTime)).toFixed(2);
-  runSummaryEl.textContent =
-    `Pagination: ${paginationTime}s | Infinite Scroll: ${infiniteTime}s | Total: ${totalSec}s | Wrong clicks: ${wrongClicks}`;
-
-  likertFormEl.reset();
-  window.scrollTo(0, 0);
+  stepIndex += 1;
+  if (stepIndex < runOrder.length) beginStage(runOrder[stepIndex]);
+  else openQuestionnaire();
 }
 
 containerEl.addEventListener("click", e => {
@@ -311,33 +581,93 @@ containerEl.addEventListener("click", e => {
     }
     updateTaskText();
     feedbackMsgEl.textContent = `Selected: ${item.title} (${item.price})`;
-
-    if (selectedValidIds.size === TARGET_COUNT_TO_FIND) {
-      const elapsed = stopStageTimer();
-      completedStages += 1;
-
-      if (stage === "pagination") {
-        paginationTime = elapsed;
-        beginStage("infinite");
-      } else if (stage === "infinite") {
-        infiniteTime = elapsed;
-        openQuestionnaire();
-      }
-    }
+    if (selectedValidIds.size === TARGET_COUNT_TO_FIND) finishStage();
   } else {
-    wrongClicks += 1;
+    stats[stage].wrong += 1;
     feedbackMsgEl.textContent = `Not matching: ${item.title} (${item.category}, ${item.price})`;
   }
 });
 
+document.getElementById("btn-giveup").addEventListener("click", () => {
+  if (runActive) finishStage();
+});
+
+function buildLikert() {
+  const block = method => `
+    <h4>${METHOD_NAMES[method]}</h4>` +
+    LIKERT_ITEMS.map(q => `
+      <p><label>${q.text}<br />
+        <select required data-method="${method}" data-key="${q.key}">
+          <option value="">-</option>
+          ${[1, 2, 3, 4, 5].map(n => `<option value="${n}">${n}</option>`).join("")}
+        </select>
+      </label></p>`).join("");
+
+  likertQuestionsEl.innerHTML =
+    runOrder.map(block).join("") +
+    `<h4>Preference</h4>
+     <p><label>Which method did you prefer?<br />
+       <select required id="q-pref">
+         <option value="">-</option>
+         <option value="pagination">Pagination</option>
+         <option value="infinite">Infinite scroll</option>
+         <option value="none">No difference</option>
+       </select>
+     </label></p>`;
+}
+
+function openQuestionnaire() {
+  runActive = false;
+  clearInterval(timerId);
+  catalogBoxEl.classList.add("hidden");
+  runHeaderEl.classList.add("hidden");
+  likertBoxEl.classList.remove("hidden");
+
+  const totalSec = (Number(paginationTime) + Number(infiniteTime)).toFixed(2);
+  runSummaryEl.textContent =
+    `Pagination: ${paginationTime}s | Infinite Scroll: ${infiniteTime}s | Total: ${totalSec}s`;
+
+  buildLikert();
+  window.scrollTo(0, 0);
+}
+
+likertFormEl.addEventListener("submit", e => {
+  e.preventDefault();
+
+  const lk = {};
+  likertQuestionsEl.querySelectorAll("select[data-method]").forEach(s => {
+    lk[`${s.dataset.method}_${s.dataset.key}`] = Number(s.value);
+  });
+
+  const entry = {
+    participant: activeParticipant || "P_Unknown",
+    order: runOrder[0] === "pagination" ? "PS" : "SP",
+    pagination_time_sec: paginationTime,
+    infinite_time_sec: infiniteTime,
+    total_time_sec: (Number(paginationTime) + Number(infiniteTime)).toFixed(2),
+    pag_found: stats.pagination.found,
+    inf_found: stats.infinite.found,
+    pag_interactions: stats.pagination.interactions,
+    inf_interactions: stats.infinite.interactions,
+    pag_wrong: stats.pagination.wrong,
+    inf_wrong: stats.infinite.wrong,
+    ...lk,
+    preference: document.getElementById("q-pref").value,
+    timestamp: new Date().toISOString()
+  };
+
+  results.push(entry);
+  saveResults();
+  showView("home");
+});
+
 function openSetup() {
+  if (!SETS) return;
   clearInterval(timerId);
   runActive = false;
   paginationTime = "0.00";
   infiniteTime = "0.00";
-  completedStages = 0;
-  interactionsCount = 0;
-  wrongClicks = 0;
+  stats = newStats();
   selectedValidIds.clear();
 
   setupBoxEl.classList.remove("hidden");
@@ -351,57 +681,42 @@ function openSetup() {
 }
 
 function startFullTest() {
+  if (!SETS) return;
   const name = participantInputEl.value.trim();
   activeParticipant = name || `P_${results.length + 1}`;
   lblParticipantEl.textContent = activeParticipant;
 
+  runOrder = results.length % 2 === 0 ? ["pagination", "infinite"] : ["infinite", "pagination"];
+  stepIndex = 0;
+  stats = newStats();
   paginationTime = "0.00";
   infiniteTime = "0.00";
-  completedStages = 0;
-  interactionsCount = 0;
-  wrongClicks = 0;
 
   setupBoxEl.classList.add("hidden");
   runHeaderEl.classList.remove("hidden");
   likertBoxEl.classList.add("hidden");
   catalogBoxEl.classList.remove("hidden");
 
-  beginStage("pagination");
+  beginStage(runOrder[0]);
 }
 
 function renderTable() {
+  resultsHeadEl.innerHTML = "<th>#</th>" + COLUMNS.map(c => `<th>${c.label}</th>`).join("");
+
   if (!results.length) {
-    resultsTbodyEl.innerHTML = `<tr><td colspan="13">No data</td></tr>`;
+    resultsTbodyEl.innerHTML = `<tr><td colspan="${COLUMNS.length + 1}">No data</td></tr>`;
     return;
   }
 
-  resultsTbodyEl.innerHTML = results
-    .map((r, i) => `
-      <tr>
-        <td>${i + 1}</td>
-        <td>${escapeHtml(r.participant)}</td>
-        <td>${r.pagination_time_sec}</td>
-        <td>${r.infinite_time_sec}</td>
-        <td>${r.total_time_sec}</td>
-        <td>${r.success ? "Yes (6/6)" : `No (${r.completed_items}/6)`}</td>
-        <td>${r.q_pag_ease}</td>
-        <td>${r.q_pag_control}</td>
-        <td>${r.q_inf_comfort}</td>
-        <td>${r.q_inf_ease}</td>
-        <td>${r.q_cmp_tracking}</td>
-        <td>${r.q_cmp_speed}</td>
-        <td>${r.q_overall_comfort}</td>
-      </tr>
-    `)
-    .join("");
+  resultsTbodyEl.innerHTML = results.map((r, i) => `
+    <tr>
+      <td>${i + 1}</td>
+      ${COLUMNS.map(c => `<td>${escapeHtml(r[c.key] ?? "")}</td>`).join("")}
+    </tr>`).join("");
 }
 
-function escapeHtml(s) {
-  return String(s)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+function csvCell(v) {
+  return `"${String(v ?? "").replaceAll('"', '""')}"`;
 }
 
 function exportCSV() {
@@ -409,58 +724,29 @@ function exportCSV() {
     alert("No data to export.");
     return;
   }
+  const head = ["run", ...COLUMNS.map(c => c.key)].map(csvCell).join(",");
+  const rows = results.map((r, i) =>
+    [i + 1, ...COLUMNS.map(c => r[c.key])].map(csvCell).join(","));
 
-  const headers = [
-    "run",
-    "participant",
-    "pagination_time_sec",
-    "infinite_time_sec",
-    "total_time_sec",
-    "success",
-    "completed_items",
-    "interactions_count",
-    "wrong_clicks",
-    "q_pag_ease",
-    "q_pag_control",
-    "q_inf_comfort",
-    "q_inf_ease",
-    "q_cmp_tracking",
-    "q_cmp_speed",
-    "q_overall_comfort",
-    "timestamp"
-  ];
-
-  const rows = results.map((r, i) => [
-    i + 1,
-    `"${String(r.participant).replaceAll('"', '""')}"`,
-    r.pagination_time_sec,
-    r.infinite_time_sec,
-    r.total_time_sec,
-    r.success ? 1 : 0,
-    r.completed_items,
-    r.interactions_count,
-    r.wrong_clicks,
-    r.q_pag_ease,
-    r.q_pag_control,
-    r.q_inf_comfort,
-    r.q_inf_ease,
-    r.q_cmp_tracking,
-    r.q_cmp_speed,
-    r.q_overall_comfort,
-    r.timestamp
-  ].join(","));
-
-  const csv = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows].join("\n");
-  const link = document.createElement("a");
-  link.href = encodeURI(csv);
-  link.download = "results.csv";
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  const blob = new Blob(["\ufeff" + [head, ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "results.csv";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }
 
 document.getElementById("btn-open-setup").addEventListener("click", openSetup);
 document.getElementById("btn-open-table").addEventListener("click", () => showView("table"));
+document.getElementById("btn-rebuild").addEventListener("click", () => {
+  if (confirm("Rebuild the catalog? Do this only BEFORE collecting data, otherwise runs will use different products.")) {
+    localStorage.removeItem(CATALOG_KEY);
+    location.reload();
+  }
+});
 document.getElementById("btn-back-from-test").addEventListener("click", () => {
   clearInterval(timerId);
   runActive = false;
@@ -468,39 +754,6 @@ document.getElementById("btn-back-from-test").addEventListener("click", () => {
 });
 document.getElementById("btn-back-from-table").addEventListener("click", () => showView("home"));
 document.getElementById("btn-start-run").addEventListener("click", startFullTest);
-
-likertFormEl.addEventListener("submit", e => {
-  e.preventDefault();
-
-  const pagNum = Number(paginationTime) || 0;
-  const infNum = Number(infiniteTime) || 0;
-  const totalSec = (pagNum + infNum).toFixed(2);
-  const completedItems = completedStages * TARGET_COUNT_TO_FIND;
-
-  const entry = {
-    participant: activeParticipant || "P_Unknown",
-    pagination_time_sec: paginationTime,
-    infinite_time_sec: infiniteTime,
-    total_time_sec: totalSec,
-    success: completedStages === 2,
-    completed_items: completedItems,
-    interactions_count: interactionsCount,
-    wrong_clicks: wrongClicks,
-    q_pag_ease: Number(document.getElementById("q-pag-ease").value),
-    q_pag_control: Number(document.getElementById("q-pag-control").value),
-    q_inf_comfort: Number(document.getElementById("q-inf-comfort").value),
-    q_inf_ease: Number(document.getElementById("q-inf-ease").value),
-    q_cmp_tracking: Number(document.getElementById("q-cmp-tracking").value),
-    q_cmp_speed: Number(document.getElementById("q-cmp-speed").value),
-    q_overall_comfort: Number(document.getElementById("q-overall-comfort").value),
-    timestamp: new Date().toISOString()
-  };
-
-  results.push(entry);
-  saveResults();
-  showView("home");
-});
-
 document.getElementById("btn-export-csv").addEventListener("click", exportCSV);
 document.getElementById("btn-clear-data").addEventListener("click", () => {
   if (!results.length) return;
@@ -511,4 +764,4 @@ document.getElementById("btn-clear-data").addEventListener("click", () => {
   }
 });
 
-loadCatalog();
+initCatalog();

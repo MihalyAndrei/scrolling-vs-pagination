@@ -12,9 +12,11 @@
     <!-- HOME -->
     <div id="view-home" class="view active">
       <p>
-        <button id="btn-open-setup" type="button">Start Test</button>
+        <button id="btn-open-setup" type="button" disabled>Start Test</button>
         <button id="btn-open-table" type="button">View Table</button>
+        <button id="btn-rebuild" type="button">Rebuild catalog</button>
       </p>
+      <p id="catalog-status">Loading catalog...</p>
     </div>
 
     <!-- TEST FLOW -->
@@ -34,85 +36,21 @@
       <div id="run-header" class="hidden">
         <p>
           Participant: <strong id="lbl-participant">-</strong> |
-          Stage: <strong id="lbl-stage">1/2 - Pagination</strong> |
+          Stage: <strong id="lbl-stage">1/2</strong> |
           Timer: <strong id="timer">0.00s</strong>
         </p>
         <p id="task-instruction"></p>
-        <p id="task-progress">Selected: 0 / 3</p>
+        <p id="task-progress">Selected: 0 / 5</p>
         <p id="feedback-msg"></p>
+        <button id="btn-giveup" type="button">I can't find them / Give up</button>
       </div>
 
       <div id="likert-box" class="hidden">
         <h3>Questionnaire (1 = Strongly Disagree, 5 = Strongly Agree)</h3>
         <p id="run-summary"></p>
-
         <form id="likert-form">
-          <p>
-            <label>1. Pagination: It was easy to find items matching the category and price range.<br />
-              <select id="q-pag-ease">
-                <option value="1">1</option><option value="2">2</option>
-                <option value="3" selected>3</option><option value="4">4</option><option value="5">5</option>
-              </select>
-            </label>
-          </p>
-
-          <p>
-            <label>2. Pagination: I knew where I was in the list and how to get back to items.<br />
-              <select id="q-pag-control">
-                <option value="1">1</option><option value="2">2</option>
-                <option value="3" selected>3</option><option value="4">4</option><option value="5">5</option>
-              </select>
-            </label>
-          </p>
-
-          <p>
-            <label>3. Infinite Scroll: Scrolling through products felt smooth and natural.<br />
-              <select id="q-inf-comfort">
-                <option value="1">1</option><option value="2">2</option>
-                <option value="3" selected>3</option><option value="4">4</option><option value="5">5</option>
-              </select>
-            </label>
-          </p>
-
-          <p>
-            <label>4. Infinite Scroll: Checking category and price while scrolling was easy.<br />
-              <select id="q-inf-ease">
-                <option value="1">1</option><option value="2">2</option>
-                <option value="3" selected>3</option><option value="4">4</option><option value="5">5</option>
-              </select>
-            </label>
-          </p>
-
-          <p>
-            <label>5. Comparison: Pagination was better than Infinite Scroll for keeping track of progress.<br />
-              <select id="q-cmp-tracking">
-                <option value="1">1</option><option value="2">2</option>
-                <option value="3" selected>3</option><option value="4">4</option><option value="5">5</option>
-              </select>
-            </label>
-          </p>
-
-          <p>
-            <label>6. Comparison: Infinite Scroll was faster/easier than Pagination for finding the 3 items.<br />
-              <select id="q-cmp-speed">
-                <option value="1">1</option><option value="2">2</option>
-                <option value="3" selected>3</option><option value="4">4</option><option value="5">5</option>
-              </select>
-            </label>
-          </p>
-
-          <p>
-            <label>7. Overall: Overall I felt comfortable completing both searches.<br />
-              <select id="q-overall-comfort">
-                <option value="1">1</option><option value="2">2</option>
-                <option value="3" selected>3</option><option value="4">4</option><option value="5">5</option>
-              </select>
-            </label>
-          </p>
-
-          <p>
-            <button type="submit">Save</button>
-          </p>
+          <div id="likert-questions"></div>
+          <p><button type="submit">Save</button></p>
         </form>
       </div>
 
@@ -129,29 +67,12 @@
         <button id="btn-export-csv" type="button">Export CSV</button>
         <button id="btn-clear-data" type="button">Clear</button>
       </p>
-
-      <table id="results-table" border="1" cellpadding="6" cellspacing="0">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Participant</th>
-            <th>Pag Time (s)</th>
-            <th>Inf Time (s)</th>
-            <th>Total Time (s)</th>
-            <th>Success</th>
-            <th>Q1 Pag Ease</th>
-            <th>Q2 Pag Track</th>
-            <th>Q3 Inf Smooth</th>
-            <th>Q4 Inf Ease</th>
-            <th>Q5 Pag>Inf Track</th>
-            <th>Q6 Inf>Pag Speed</th>
-            <th>Q7 Overall</th>
-          </tr>
-        </thead>
-        <tbody id="results-tbody">
-          <tr><td colspan="13">No data</td></tr>
-        </tbody>
-      </table>
+      <div class="table-wrap">
+        <table id="results-table" border="1" cellpadding="6" cellspacing="0">
+          <thead><tr id="results-head"></tr></thead>
+          <tbody id="results-tbody"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
