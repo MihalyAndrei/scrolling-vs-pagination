@@ -1,5 +1,32 @@
 let items = [];
+let currentMode = "pagination";
+let infiniteCount = 12;
+let lastElapsedTime = "0.00";
+let results = JSON.parse(localStorage.getItem("hci_results") || "[]");
 
+let startTime = 0;
+let timerId = null;
+const timerEl = document.getElementById("timer");
+
+const TARGET_COUNT_TO_FIND = 3;
+let selectedValidIds = new Set();
+let interactionsCount = 0;
+let wrongClicks = 0;
+
+const modeConfigs = {
+  pagination: {
+    category: "furniture",
+    minPrice: 0,
+    maxPrice: 500,
+    eligibleCount: 0
+  },
+  infinite: {
+    category: "home decoration",
+    minPrice: 0,
+    maxPrice: 500,
+    eligibleCount: 0
+  }
+};
 async function loadRealCatalog() {
   try {
     const [res1, res2] = await Promise.all([
