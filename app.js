@@ -1,30 +1,42 @@
-const catalog = [
-  { noun: "Headphones", category: "Audio & Video", adjectives: ["Wireless", "Studio", "Compact", "Pro"] },
-  { noun: "Keyboard", category: "Office Gear", adjectives: ["Wireless", "Ergonomic", "Compact", "Pro"] },
-  { noun: "Monitor", category: "Electronics", adjectives: ["Ultra", "Studio", "Pro", "Smart"] },
-  { noun: "Speaker", category: "Audio & Video", adjectives: ["Wireless", "Compact", "Smart", "Studio"] },
-  { noun: "Mouse", category: "Office Gear", adjectives: ["Wireless", "Ergonomic", "Compact", "Pro"] },
-  { noun: "Webcam", category: "Audio & Video", adjectives: ["Pro", "Ultra", "Compact", "Smart"] },
-  { noun: "Charger", category: "Accessories", adjectives: ["Wireless", "Compact", "Ultra", "Smart"] },
-  { noun: "Lamp", category: "Smart Home", adjectives: ["Smart", "Ergonomic", "Compact", "Studio"] },
-  { noun: "Backpack", category: "Accessories", adjectives: ["Compact", "Pro", "Ultra", "Everyday"] },
-  { noun: "Stand", category: "Office Gear", adjectives: ["Ergonomic", "Compact", "Pro", "Studio"] }
-];
+let items = [];
 
-const items = Array.from({ length: 100 }, (_, i) => {
-  const id = i + 1;
-  const entry = catalog[i % catalog.length];
-  const adj = entry.adjectives[Math.floor(i / catalog.length) % entry.adjectives.length];
-  const price = (19.99 + ((id * 7) % 180)).toFixed(2);
+async function loadRealCatalog() {
+  try {
+    const [res1, res2] = await Promise.all([
+      fetch("https://dummyjson.com/products?limit=100&skip=0"),
+      fetch("https://dummyjson.com/products?limit=100&skip=100")
+    ]);
 
-  return {
-    id,
-    title: `Product #${id} - ${adj} ${entry.noun}`,
-    category: entry.category,
-    price: `$${price}`,
-    image: `https://picsum.photos/seed/hci_product_${id}/400/250`
-  };
-});
+    const [data1, data2] = await Promise.all([res1.json(), res2.json()]);
+    const allProducts = [...(data1.products || []), ...(data2.products || [])];
+
+    const excludedCategories = new Set(["beauty", "fragrances"]);
+    const filteredProducts = allProducts.filter(p => !excludedCategories.has(p.category));
+
+    const sourceList = filteredProducts.length > 0 ? filteredProducts : allProducts;
+    const targetCount = 250;
+
+    items = Array.from({ length: targetCount }, (_, index) => {
+      const p = sourceList[index % sourceList.length];
+      const productNum = index + 1;
+
+      return {
+        id: productNum,
+        title: `Product #${productNum} - ${p.title}`,
+        category: p.category.replace("-", " "),
+        price: `$${p.price.toFixed(2)}`,
+        image: p.thumbnail || (p.images && p.images[0])
+      };
+    });
+
+    setMode(currentMode);
+  } catch (err) {
+    console.error("Failed to load real catalog:", err);
+  }
+}
+
+loadRealCatalog();
+
 
 const container = document.getElementById("container");
 const nav = document.getElementById("nav");
@@ -50,14 +62,16 @@ function setMode(mode) {
   nav.innerHTML = "";
 
   if (mode === "pagination") {
-    renderItems(items.slice(0, 12));
-    nav.innerHTML = `
-      <button onclick="renderItems(items.slice(0, 12))">Page 1</button>
-      <button onclick="renderItems(items.slice(12, 24))">Page 2</button>
-      <button onclick="renderItems(items.slice(24, 36))">Page 3</button>
-      <button onclick="renderItems(items.slice(36, 48))">Page 4</button>
-      <button onclick="renderItems(items.slice(48, 60))">Page 5</button>
-    `;
+    const pageSize = 12;
+    const totalPages = Math.ceil(items.length / pageSize);
+
+    renderItems(items.slice(0, pageSize));
+
+    nav.innerHTML = Array.from({ length: totalPages }, (_, idx) => {
+      const start = idx * pageSize;
+      const end = start + pageSize;
+      return `<button onclick="renderItems(items.slice(${start}, ${end}))">Page ${idx + 1}</button>`;
+    }).join("");
   } else {
     infiniteCount = 12;
     renderItems(items.slice(0, infiniteCount));
@@ -158,5 +172,3 @@ function exportCSV() {
   link.click();
   document.body.removeChild(link);
 }
-
-setMode("pagination");
