@@ -27,6 +27,48 @@ const modeConfigs = {
     eligibleCount: 0
   }
 };
+
+function computePriceRangeForTarget(allItems, category, desiredEligible = 30) {
+  const catPrices = allItems
+    .filter(item => item.category === category)
+    .map(item => item.priceNum)
+    .sort((a, b) => a - b);
+
+  if (catPrices.length === 0) {
+    return { minPrice: 0, maxPrice: 9999, eligibleCount: 0 };
+  }
+
+  const count = Math.min(desiredEligible, catPrices.length);
+  const minPrice = Math.floor(catPrices[0]);
+  const maxPrice = Math.ceil(catPrices[count - 1]);
+
+  const actualEligible = allItems.filter(
+    item =>
+      item.category === category &&
+      item.priceNum >= minPrice &&
+      item.priceNum <= maxPrice
+  ).length;
+
+  return { minPrice, maxPrice, eligibleCount: actualEligible };
+}
+
+function updateTaskUI() {
+  const cfg = modeConfigs[currentMode];
+  const taskEl = document.getElementById("task-instruction");
+  const progressEl = document.getElementById("task-progress");
+
+  if (taskEl) {
+    taskEl.textContent =
+      `Task: Select ${TARGET_COUNT_TO_FIND} products from category "${cfg.category}" ` +
+      `priced between $${cfg.minPrice} and $${cfg.maxPrice} ` +
+      `(${cfg.eligibleCount} eligible items in catalog).`;
+  }
+
+  if (progressEl) {
+    progressEl.innerHTML = `Selected: <strong>${selectedValidIds.size} / ${TARGET_COUNT_TO_FIND}</strong>`;
+  }
+}
+
 async function loadRealCatalog() {
   try {
     const [res1, res2] = await Promise.all([
