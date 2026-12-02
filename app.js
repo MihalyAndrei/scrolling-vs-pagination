@@ -17,17 +17,22 @@ async function loadRealCatalog() {
     const targetCount = 250;
 
     items = Array.from({ length: targetCount }, (_, index) => {
-      const p = sourceList[index % sourceList.length];
-      const productNum = index + 1;
+    const p = sourceList[index % sourceList.length];
 
-      return {
-        id: productNum,
-        title: `Product #${productNum} - ${p.title}`,
-        category: p.category.replace("-", " "),
-        price: `$${p.price.toFixed(2)}`,
-        image: p.thumbnail || (p.images && p.images[0])
-      };
-    });
+    return {
+      id: index + 1,
+      title: p.title,
+      category: p.category.replace("-", " "),
+      price: `$${p.price.toFixed(2)}`,
+      image: p.thumbnail || (p.images && p.images[0])
+  };
+});
+
+    const targetItem = items[72] || items[0];
+    const taskEl = document.getElementById("task-instruction");
+    if (taskEl && targetItem) {
+    taskEl.textContent = `Task: Browse freely, then find "${targetItem.title}" as quickly as possible.`;
+}
 
     setMode(currentMode);
   } catch (err) {
