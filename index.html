@@ -1,68 +1,159 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>Scroll vs Pagination</title>
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <title>Navigation Test</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <header class="toolbar">
-    <div>
-      <h2>Test Prototype: Pagination vs. Infinite Scroll</h2>
-      <p id="task-instruction">Task: Browse freely, then find the target product as quickly as possible.</p>
+  <div id="page">
+    <h1>Navigation Test</h1>
+
+    <!-- HOME -->
+    <div id="view-home" class="view active">
+      <p>
+        <button id="btn-open-setup" type="button">Start Test</button>
+        <button id="btn-open-table" type="button">View Table</button>
+      </p>
     </div>
 
-    <div id="task-box">
-      <p id="task-instruction">Task: Select 3 matching products as quickly as possible.</p>
-      <p id="task-progress">Selected: <strong>0 / 3</strong></p>
+    <!-- TEST FLOW -->
+    <div id="view-test" class="view">
+      <p>
+        <button id="btn-back-from-test" type="button">Back</button>
+      </p>
+
+      <div id="setup-box">
+        <label>
+          Participant name:
+          <input id="participant-input" type="text" placeholder="e.g. P01" />
+        </label>
+        <button id="btn-start-run" type="button">Start</button>
+      </div>
+
+      <div id="run-header" class="hidden">
+        <p>
+          Participant: <strong id="lbl-participant">-</strong> |
+          Stage: <strong id="lbl-stage">1/2 - Pagination</strong> |
+          Timer: <strong id="timer">0.00s</strong>
+        </p>
+        <p id="task-instruction"></p>
+        <p id="task-progress">Selected: 0 / 3</p>
+        <p id="feedback-msg"></p>
+      </div>
+
+      <div id="likert-box" class="hidden">
+        <h3>Questionnaire (1 = Strongly Disagree, 5 = Strongly Agree)</h3>
+        <p id="run-summary"></p>
+
+        <form id="likert-form">
+          <p>
+            <label>1. Pagination: It was easy to find items matching the category and price range.<br />
+              <select id="q-pag-ease">
+                <option value="1">1</option><option value="2">2</option>
+                <option value="3" selected>3</option><option value="4">4</option><option value="5">5</option>
+              </select>
+            </label>
+          </p>
+
+          <p>
+            <label>2. Pagination: I knew where I was in the list and how to get back to items.<br />
+              <select id="q-pag-control">
+                <option value="1">1</option><option value="2">2</option>
+                <option value="3" selected>3</option><option value="4">4</option><option value="5">5</option>
+              </select>
+            </label>
+          </p>
+
+          <p>
+            <label>3. Infinite Scroll: Scrolling through products felt smooth and natural.<br />
+              <select id="q-inf-comfort">
+                <option value="1">1</option><option value="2">2</option>
+                <option value="3" selected>3</option><option value="4">4</option><option value="5">5</option>
+              </select>
+            </label>
+          </p>
+
+          <p>
+            <label>4. Infinite Scroll: Checking category and price while scrolling was easy.<br />
+              <select id="q-inf-ease">
+                <option value="1">1</option><option value="2">2</option>
+                <option value="3" selected>3</option><option value="4">4</option><option value="5">5</option>
+              </select>
+            </label>
+          </p>
+
+          <p>
+            <label>5. Comparison: Pagination was better than Infinite Scroll for keeping track of progress.<br />
+              <select id="q-cmp-tracking">
+                <option value="1">1</option><option value="2">2</option>
+                <option value="3" selected>3</option><option value="4">4</option><option value="5">5</option>
+              </select>
+            </label>
+          </p>
+
+          <p>
+            <label>6. Comparison: Infinite Scroll was faster/easier than Pagination for finding the 3 items.<br />
+              <select id="q-cmp-speed">
+                <option value="1">1</option><option value="2">2</option>
+                <option value="3" selected>3</option><option value="4">4</option><option value="5">5</option>
+              </select>
+            </label>
+          </p>
+
+          <p>
+            <label>7. Overall: Overall I felt comfortable completing both searches.<br />
+              <select id="q-overall-comfort">
+                <option value="1">1</option><option value="2">2</option>
+                <option value="3" selected>3</option><option value="4">4</option><option value="5">5</option>
+              </select>
+            </label>
+          </p>
+
+          <p>
+            <button type="submit">Save</button>
+          </p>
+        </form>
+      </div>
+
+      <div id="catalog-box" class="hidden">
+        <div id="container"></div>
+        <div id="nav"></div>
+      </div>
     </div>
 
-    <div class="controls">
-      <input type="text" id="participant-id" placeholder="Participant ID (e.g. P01)" />
-      <button onclick="setMode('pagination')">Pagination</button>
-      <button onclick="setMode('infinite')">Infinite Scroll</button>
-      <button class="btn-start" onclick="startTimer()">Start</button>
-      <button class="btn-stop" onclick="stopTimer()">Stop</button>
-      <span id="timer">0.00s</span>
+    <!-- TABLE -->
+    <div id="view-table" class="view">
+      <p>
+        <button id="btn-back-from-table" type="button">Back</button>
+        <button id="btn-export-csv" type="button">Export CSV</button>
+        <button id="btn-clear-data" type="button">Clear</button>
+      </p>
+
+      <table id="results-table" border="1" cellpadding="6" cellspacing="0">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Participant</th>
+            <th>Pag Time (s)</th>
+            <th>Inf Time (s)</th>
+            <th>Total Time (s)</th>
+            <th>Success</th>
+            <th>Q1 Pag Ease</th>
+            <th>Q2 Pag Track</th>
+            <th>Q3 Inf Smooth</th>
+            <th>Q4 Inf Ease</th>
+            <th>Q5 Pag>Inf Track</th>
+            <th>Q6 Inf>Pag Speed</th>
+            <th>Q7 Overall</th>
+          </tr>
+        </thead>
+        <tbody id="results-tbody">
+          <tr><td colspan="13">No data</td></tr>
+        </tbody>
+      </table>
     </div>
-  </header>
-
-  <section id="survey-box" class="survey hidden">
-    <h3>Post-Task Comfort Evaluation (1 = Very Low, 5 = Very High)</h3>
-    <label>1. Perceived Control (knowing where you are):
-      <select id="q-control">
-        <option>1</option>
-        <option>2</option>
-        <option selected>3</option>
-        <option>4</option>
-        <option>5</option>
-      </select>
-    </label>
-    <label>2. Visual &amp; Cognitive Comfort (low fatigue):
-      <select id="q-comfort">
-        <option>1</option>
-        <option>2</option>
-        <option selected>3</option>
-        <option>4</option>
-        <option>5</option>
-      </select>
-    </label>
-    <label>3. Ease of Finding Target Product:
-      <select id="q-ease">
-        <option>1</option>
-        <option>2</option>
-        <option selected>3</option>
-        <option>4</option>
-        <option>5</option>
-      </select>
-    </label>
-    <button onclick="saveResult()">Save Session Data</button>
-    <button onclick="exportCSV()">Download All Results (.CSV)</button>
-    <p id="save-status"></p>
-  </section>
-
-  <main id="container"></main>
-  <footer id="nav"></footer>
+  </div>
 
   <script src="app.js"></script>
 </body>

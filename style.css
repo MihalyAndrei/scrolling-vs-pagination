@@ -1,167 +1,93 @@
-* {
-  box-sizing: border-box;
-}
-
 body {
-  font-family: sans-serif;
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 0 16px 40px;
-  background: #f5f6f8;
-  color: #222;
-}
-
-.toolbar {
-  position: sticky;
-  top: 0;
-  background: #fff;
-  padding: 14px 16px;
-  border-bottom: 1px solid #ddd;
-  margin-bottom: 20px;
-  z-index: 10;
-}
-
-.toolbar h2 {
-  margin: 0 0 6px;
-}
-
-.task-box {
-  margin: 0 0 10px;
+  font-family: Arial, sans-serif;
   font-size: 14px;
-  color: #444;
-}
-
-.controls input {
-  padding: 7px 10px;
-  border: 1px solid #ccc;
-  border-radius: 5px;
-  margin-right: 6px;
-}
-
-button {
-  padding: 7px 12px;
-  margin-right: 5px;
-  margin-bottom: 6px;
-  border: 1px solid #bbb;
-  border-radius: 5px;
-  background: #fff;
-  cursor: pointer;
-}
-
-button.active {
-  background: #005fcc;
-  color: #fff;
-  border-color: #005fcc;
-}
-
-.btn-start {
-  background: #e6f4ea;
-  border-color: #34a853;
-}
-
-.btn-stop {
-  background: #fce8e6;
-  border-color: #ea4335;
-}
-
-#timer {
-  font-weight: bold;
-  margin-left: 8px;
-  font-size: 15px;
-}
-
-.survey {
-  background: #fff;
-  border: 2px solid #005fcc;
-  border-radius: 8px;
-  padding: 16px;
-  margin-bottom: 20px;
-}
-
-.survey label {
-  display: block;
-  margin: 10px 0;
-  font-size: 14px;
+  margin: 16px;
+  background: #ffffff;
+  color: #111111;
 }
 
 .hidden {
   display: none;
 }
 
+.view {
+  display: none;
+}
+
+.view.active {
+  display: block;
+}
+
+button, input, select {
+  font-family: inherit;
+  font-size: 14px;
+  padding: 5px 8px;
+}
+
+button {
+  cursor: pointer;
+}
+
+#setup-box, #run-header, #likert-box {
+  border: 1px solid #cccccc;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  background: #fafafa;
+}
+
 #container {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-top: 10px;
 }
 
 .card {
-  background: #fff;
-  border: 1px solid #ddd;
-  border-radius: 8px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+  border: 1px solid #cccccc;
+  padding: 8px;
+  background: #ffffff;
+  cursor: pointer;
 }
 
 .card-img {
   width: 100%;
-  height: 150px;
-  object-fit: cover;
-  background: #e5e7eb;
+  height: 110px;
+  object-fit: contain;
   display: block;
-}
-
-.card-content {
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  flex-grow: 1;
-}
-
-.badge {
-  font-size: 11px;
-  font-weight: bold;
-  color: #005fcc;
-  text-transform: uppercase;
   margin-bottom: 6px;
 }
 
 .card h3 {
-  margin: 0 0 6px;
-  font-size: 15px;
+  font-size: 13px;
+  margin: 0 0 4px;
 }
 
 .card p {
-  margin: 0 0 10px;
-  font-size: 13px;
-  color: #555;
-  line-height: 1.35;
-  flex-grow: 1;
+  margin: 2px 0;
+  font-size: 12px;
 }
 
-.price {
-  font-size: 15px;
-  font-weight: bold;
-  color: #111;
+.card.selected-match {
+  border: 2px solid green;
+  background: #eef9ee;
 }
 
 #nav {
-  text-align: center;
-  margin-top: 24px;
+  margin-top: 14px;
 }
 
-#likert-box h4 {
-  margin: 0 0 8px;
+#nav button {
+  margin-right: 4px;
+  margin-bottom: 4px;
 }
 
-#likert-box label {
-  display: block;
-  margin: 6px 0;
-  font-size: 14px;
+#nav button.active {
+  font-weight: bold;
+  text-decoration: underline;
 }
 
-#likert-box select {
-  margin-left: 6px;
-  padding: 4px 8px;
+#results-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
 }
